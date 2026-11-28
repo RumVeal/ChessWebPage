@@ -30,3 +30,33 @@ class Player(models.Model):
     is_member = models.BooleanField(default=False, verbose_name="Club member")
     def __str__(self):
         return self.name
+    
+class PlatformStats(models.Model):
+    class Platform(models.TextChoices):
+        LICHESS = "lichess", "Lichess"
+        CHESSCOM = "chesscom", "Chess.com"
+    
+    class Mode(models.TextChoices):
+        BULLET = "bullet", "Bullet"
+        BLITZ = "blitz", "Blitz"
+        RAPID = "rapid", "Rapid"
+    
+    player = models.ForeignKey(Player, on_delete=models.CASCADE, related_name="platform_stats")
+    
+    platform = models.CharField(max_length=10, choices=Platform.choices)
+    mode = models.CharField(max_length=10, choices=Mode.choices)
+    
+    wins = models.IntegerField(default=0)
+    draws = models.IntegerField(default=0)
+    losses = models.IntegerField(default=0)
+    
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["player", "platform", "mode"],
+                name="unique_player_platform_mode",
+            )
+        ]
+    
+    def __str__(self):
+         return f"{self.player} {self.platform} {self.mode}"

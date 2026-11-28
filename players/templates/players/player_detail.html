@@ -47,38 +47,68 @@
             {% endif %}
             <span class="meta">Club rating</span>
         </div>
-        <table class="players-table profile-table">
-            <thead>
-                <tr>
-                    <th>Time control</th>
-                    <th>Lichess</th>
-                    <th>Chess.com</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td>Bullet</td>                          
-                    <td>
-                        {{ player.lichess_bullet_rating|default:"—" }}{% if player.lichess_bullet_prov %}?{% endif %}
-                    </td>
-                    <td>{{ player.chesscom_bullet_rating|default:"—" }}</td>
-                </tr>
-                <tr>
-                    <td>Blitz</td>                          
-                    <td>
-                        {{ player.lichess_blitz_rating|default:"—" }}{% if player.lichess_blitz_prov %}?{% endif %}
-                    </td>
-                    <td>{{ player.chesscom_blitz_rating|default:"—" }}</td>
-                </tr>
-                <tr>
-                    <td>Rapid</td>                          
-                    <td>
-                        {{ player.lichess_rapid_rating|default:"—" }}{% if player.lichess_rapid_prov %}?{% endif %}
-                    </td>
-                    <td>{{ player.chesscom_rapid_rating|default:"—" }}</td>
-                </tr>
-            </tbody>
-        </table>
+        <div class="stats-layout">
+            <table class="players-table profile-table">
+                <thead>
+                    <tr>
+                        <th>Time control</th>
+                        <th>Lichess</th>
+                        <th>Chess.com</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Bullet</td>                          
+                        <td>
+                            {{ player.lichess_bullet_rating|default:"—" }}{% if player.lichess_bullet_prov %}?{% endif %}
+                        </td>
+                        <td>{{ player.chesscom_bullet_rating|default:"—" }}</td>
+                    </tr>
+                    <tr>
+                        <td>Blitz</td>                          
+                        <td>
+                            {{ player.lichess_blitz_rating|default:"—" }}{% if player.lichess_blitz_prov %}?{% endif %}
+                        </td>
+                        <td>{{ player.chesscom_blitz_rating|default:"—" }}</td>
+                    </tr>
+                    <tr>
+                        <td>Rapid</td>                          
+                        <td>
+                            {{ player.lichess_rapid_rating|default:"—" }}{% if player.lichess_rapid_prov %}?{% endif %}
+                        </td>
+                        <td>{{ player.chesscom_rapid_rating|default:"—" }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="stats-side">
+                <div class="tabs">
+                    {% for m in MODES %}
+                        <a href="?tab=stats&mode={{ m }}" {% if m == mode %}class="active"{% endif %}>{{ m }}</a>
+                    {% endfor %}
+                </div>
+                <div class="charts">
+                    {% for chart in charts %}
+                        <div class="chart">
+                            <div class="pie" style="background: conic-gradient(
+                                var(--color-primary) 0% {{ chart.win_pct }}%,
+                                var(--color-muted) {{ chart.win_pct }}% {{ chart.draw_end }}%,
+                                var(--color-accent) {{ chart.draw_end }}% 100%
+                            );"></div>
+                            <div class="meta">{{ chart.platform }}</div>
+                            <div>{{ chart.total }} games</div>
+                            <div>
+                                <span class="outcome-win">{{ chart.win_pct }}% W</span> ·
+                                <span class="outcome-draw">{{ chart.draw_pct }}% D</span> ·
+                                <span class="outcome-loss">{{ chart.loss_pct }}% L</span>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div>No stats yet</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
     {% elif tab == 'matches' %}
         <table class="players-table">
             <thead>

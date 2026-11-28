@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q
 from django.contrib import messages
 from django.http import Http404
-from .models import Player
+from .models import Player, PlatformStats
 from datetime import date
 from .forms import PlayerProfileForm, PlayerNameForm
 from .services import update_player_ratings
@@ -60,9 +60,15 @@ def player_detail(request, pk):
     if not player.is_member and request.user != player.user:
         raise Http404
     tab = request.GET.get('tab', 'overview')
+    
+    rows = []
+    charts = []
+    mode = request.GET.get('mode', 'blitz')
+    if mode not in MODES: 
+        mode = 'blitz'
+    
     if tab not in TABS: 
         tab = 'overview'
-    rows = []
     if tab == 'matches':
         matches = (Match.objects.select_related('white', 'black')
                        .filter(Q(white=player)|Q(black=player))
@@ -99,8 +105,32 @@ def player_detail(request, pk):
                 "change": change,
                 "outcome": outcome,
             })
+    
+    elif tab == 'stats':
+        stats_row = PlatformStats.objects.filter(player=player, mode=mode).order_by('-platform')
+        for s in stats_row:
+            total = s.wins + s.draws + s.losses
+            if total == 0:
+                continue
+            win_pct = round(s.wins * 100 / total)
+            draw_pct = round(s.draws * 100 / total)
+            loss_pct = 100 - win_pct - draw_pct
+            draw_end = win_pct + draw_pct
             
-    return render(request, "players/player_detail.html", {"player": player, "tab": tab, "TABS": TABS, "rows": rows})
+            charts.append({
+                "platform": s.get_platform_display(),
+                "total": total,
+                "wins": s.wins,
+                "losses": s.losses,
+                "draws": s.draws,
+                "win_pct": win_pct,
+                "loss_pct": loss_pct,
+                "draw_pct": draw_pct,
+                "draw_end": draw_end,
+            })
+        
+            
+    return render(request, "players/player_detail.html", {"player": player, "tab": tab, "TABS": TABS, "rows": rows, "charts": charts, "mode": mode, "MODES": MODES})
 
 @login_required
 def profile_edit(request):
