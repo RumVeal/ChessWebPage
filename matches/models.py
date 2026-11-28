@@ -31,7 +31,9 @@ class Match(models.Model):
     external_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     url = models.URLField(blank=True)
     
+    white_rating_before = models.IntegerField(null=True, blank=True)
     white_rating_change = models.IntegerField(null=True, verbose_name="White rating change", blank=True)
+    black_rating_before = models.IntegerField(null=True, blank=True)
     black_rating_change = models.IntegerField(null=True, verbose_name="Black rating change", blank=True)
     
     played_at = models.DateTimeField()

@@ -2,14 +2,14 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.db.models import F
+from django.db.models import F, Q
 from django.contrib import messages
 from django.http import Http404
 from .models import Player
 from datetime import date
 from .forms import PlayerProfileForm, PlayerNameForm
 from .services import update_player_ratings
-
+from matches.models import Match
 
 
 MODES = ['bullet', 'blitz', 'rapid']
@@ -62,7 +62,45 @@ def player_detail(request, pk):
     tab = request.GET.get('tab', 'overview')
     if tab not in TABS: 
         tab = 'overview'
-    return render(request, "players/player_detail.html", {"player": player, "tab": tab, "TABS": TABS})
+    rows = []
+    if tab == 'matches':
+        matches = (Match.objects.select_related('white', 'black')
+                       .filter(Q(white=player)|Q(black=player))
+                       .order_by('-played_at')[:10])
+        for match in matches:
+            is_white = match.white == player
+
+            if is_white:
+                opponent = match.black
+                change = match.white_rating_change
+                before = match.white_rating_before
+            else:
+                opponent = match.white
+                change = match.black_rating_change
+                before = match.black_rating_before
+            
+            if before is None or change is None:
+                after = None
+            else:
+                after = before + change
+
+            if match.result == Match.Result.DRAW:
+                outcome = "draw"
+            elif (is_white and match.result == Match.Result.WHITE_WON) or \
+                 (not is_white and match.result == Match.Result.BLACK_WON):
+                outcome = "win"
+            else:
+                outcome = "loss"
+
+            rows.append({
+                "match": match,
+                "opponent": opponent,
+                "after": after,
+                "change": change,
+                "outcome": outcome,
+            })
+            
+    return render(request, "players/player_detail.html", {"player": player, "tab": tab, "TABS": TABS, "rows": rows})
 
 @login_required
 def profile_edit(request):

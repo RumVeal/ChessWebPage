@@ -80,6 +80,39 @@
             </tbody>
         </table>
     {% elif tab == 'matches' %}
-        <div>No matches yet</div>
+        <table class="players-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Opponent</th>
+                    <th>Mode</th>
+                    <th>Result</th>
+                    <th>Rating</th>
+                    <th>Match</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td>{{ row.match.played_at|date:"j F Y" }}</td>
+                        <td>
+                            <a href="{% url 'player_detail' row.opponent.pk %}">{{ row.opponent.user.username|default:row.opponent.name }}</a>
+                        </td>
+                        <td>{{ row.match.get_time_control_display }}</td>
+                        <td class="outcome-{{ row.outcome }}">{{ row.outcome|capfirst }}</td>
+                        <td>
+                            {% if row.after is None %}—{% else %}{{ row.after }} ({% if row.change > 0 %}+{{ row.change }}{% else %}{{ row.change }}{% endif %}){% endif %}
+                        </td>
+                        <td>
+                            {% if row.match.url %}
+                                <a href="{{ row.match.url }}" class="more" target="_blank">↗&#xFE0E;</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6">No matches yet</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     {% endif %}
 {% endblock %}
