@@ -13,6 +13,7 @@ from matches.models import Match
 
 
 MODES = ['bullet', 'blitz', 'rapid']
+STATS_MODES = ['all'] + MODES
 SORTS = ['club', 'lichess', 'chesscom']
 TABS = ['overview', 'stats', 'matches']
 
@@ -63,9 +64,9 @@ def player_detail(request, pk):
     
     rows = []
     charts = []
-    mode = request.GET.get('mode', 'blitz')
-    if mode not in MODES: 
-        mode = 'blitz'
+    mode = request.GET.get('mode', 'all')
+    if mode not in STATS_MODES: 
+        mode = 'all'
     
     if tab not in TABS: 
         tab = 'overview'
@@ -107,22 +108,35 @@ def player_detail(request, pk):
             })
     
     elif tab == 'stats':
-        stats_row = PlatformStats.objects.filter(player=player, mode=mode).order_by('-platform')
-        for s in stats_row:
-            total = s.wins + s.draws + s.losses
+        qs = PlatformStats.objects.filter(player=player).order_by('-platform')
+        if mode != 'all':
+            qs = qs.filter(mode=mode)
+        
+        totals = {}
+        for s in qs:
+            t = totals.setdefault(s.platform, {
+                "label": s.get_platform_display(),
+                "wins": 0, "draws": 0, "losses": 0,
+            })
+            t["wins"] += s.wins
+            t["draws"] += s.draws
+            t["losses"] += s.losses
+        
+        for t in totals.values():
+            total = t["wins"] + t["draws"] + t["losses"]
             if total == 0:
                 continue
-            win_pct = round(s.wins * 100 / total)
-            draw_pct = round(s.draws * 100 / total)
+            win_pct = round(t["wins"] * 100 / total)
+            draw_pct = round(t["draws"] * 100 / total)
             loss_pct = 100 - win_pct - draw_pct
             draw_end = win_pct + draw_pct
             
             charts.append({
-                "platform": s.get_platform_display(),
+                "platform": t["label"],
                 "total": total,
-                "wins": s.wins,
-                "losses": s.losses,
-                "draws": s.draws,
+                "wins": t["wins"],
+                "losses": t["losses"],
+                "draws": t["draws"],
                 "win_pct": win_pct,
                 "loss_pct": loss_pct,
                 "draw_pct": draw_pct,
@@ -130,7 +144,11 @@ def player_detail(request, pk):
             })
         
             
-    return render(request, "players/player_detail.html", {"player": player, "tab": tab, "TABS": TABS, "rows": rows, "charts": charts, "mode": mode, "MODES": MODES})
+    return render(request, "players/player_detail.html", {"player": player, 
+                                                          "tab": tab, "TABS": TABS, 
+                                                          "rows": rows, "charts": charts, 
+                                                          "mode": mode, "MODES": MODES,
+                                                          "STATS_MODES": STATS_MODES})
 
 @login_required
 def profile_edit(request):

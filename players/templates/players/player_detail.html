@@ -82,7 +82,7 @@
             </table>
             <div class="stats-side">
                 <div class="tabs">
-                    {% for m in MODES %}
+                    {% for m in STATS_MODES %}
                         <a href="?tab=stats&mode={{ m }}" {% if m == mode %}class="active"{% endif %}>{{ m }}</a>
                     {% endfor %}
                 </div>
