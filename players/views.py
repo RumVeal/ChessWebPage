@@ -13,7 +13,8 @@ from matches.models import Match
 
 
 MODES = ['bullet', 'blitz', 'rapid']
-STATS_MODES = ['all'] + MODES
+SOURCES = [('club', 'Club'), ('lichess', 'Lichess'), ('chesscom', 'Chess.com')]
+SOURCE_KEYS = [key for key, label in SOURCES]
 SORTS = ['club', 'lichess', 'chesscom']
 TABS = ['overview', 'stats', 'matches']
 
@@ -56,23 +57,56 @@ def player_list(request):
                        .order_by(ordering))
     return render(request, "players/player_list.html", {"all_players": all_players, "mode": mode, "MODES": MODES, "sort": sort})
 
+def match_outcome(match, player):
+    """Результат партии с точки зрения игрока: 'win', 'draw' или 'loss'."""
+    if match.result == Match.Result.DRAW:
+        return "draw"
+    is_white = match.white_id == player.pk
+    if (is_white and match.result == Match.Result.WHITE_WON) or \
+       (not is_white and match.result == Match.Result.BLACK_WON):
+        return "win"
+    return "loss"
+
+
+def make_chart(wins, draws, losses):
+    """Проценты для круга. Если партий нет, возвращает None."""
+    total = wins + draws + losses
+    if total == 0:
+        return None
+    win_pct = round(wins * 100 / total)
+    draw_pct = round(draws * 100 / total)
+    return {
+        "total": total,
+        "wins": wins,
+        "draws": draws,
+        "losses": losses,
+        "win_pct": win_pct,
+        "draw_pct": draw_pct,
+        "loss_pct": 100 - win_pct - draw_pct,
+        "draw_end": win_pct + draw_pct,
+    }
+
+
 def player_detail(request, pk):
     player = get_object_or_404(Player, pk=pk)
     if not player.is_member and request.user != player.user:
         raise Http404
+
     tab = request.GET.get('tab', 'overview')
-    
-    rows = []
-    charts = []
-    mode = request.GET.get('mode', 'all')
-    if mode not in STATS_MODES: 
-        mode = 'all'
-    
-    if tab not in TABS: 
+    if tab not in TABS:
         tab = 'overview'
+
+    source = request.GET.get('source', 'club')
+    if source not in SOURCE_KEYS:
+        source = 'club'
+
+    rows = []
+    cards = []
+    has_account = True
+
     if tab == 'matches':
         matches = (Match.objects.select_related('white', 'black')
-                       .filter(Q(white=player)|Q(black=player))
+                       .filter(Q(white=player) | Q(black=player))
                        .order_by('-played_at')[:10])
         for match in matches:
             is_white = match.white == player
@@ -85,70 +119,73 @@ def player_detail(request, pk):
                 opponent = match.white
                 change = match.black_rating_change
                 before = match.black_rating_before
-            
+
             if before is None or change is None:
                 after = None
             else:
                 after = before + change
-
-            if match.result == Match.Result.DRAW:
-                outcome = "draw"
-            elif (is_white and match.result == Match.Result.WHITE_WON) or \
-                 (not is_white and match.result == Match.Result.BLACK_WON):
-                outcome = "win"
-            else:
-                outcome = "loss"
 
             rows.append({
                 "match": match,
                 "opponent": opponent,
                 "after": after,
                 "change": change,
-                "outcome": outcome,
+                "outcome": match_outcome(match, player),
             })
-    
+
     elif tab == 'stats':
-        qs = PlatformStats.objects.filter(player=player).order_by('-platform')
-        if mode != 'all':
-            qs = qs.filter(mode=mode)
-        
-        totals = {}
-        for s in qs:
-            t = totals.setdefault(s.platform, {
-                "label": s.get_platform_display(),
-                "wins": 0, "draws": 0, "losses": 0,
+        # W/D/L по каждому режиму для выбранного источника
+        counts = {m: {"wins": 0, "draws": 0, "losses": 0} for m in MODES}
+        ratings = {m: None for m in MODES}
+        provs = {m: False for m in MODES}
+
+        if source == 'club':
+            club_matches = Match.objects.filter(Q(white=player) | Q(black=player))
+            for match in club_matches:
+                outcome = match_outcome(match, player)
+                key = {"win": "wins", "draw": "draws", "loss": "losses"}[outcome]
+                counts[match.time_control][key] += 1
+            if player.is_member:
+                ratings['rapid'] = player.club_rapid_rating
+        else:
+            has_account = bool(getattr(player, f"{source}_nickname"))
+            for s in PlatformStats.objects.filter(player=player, platform=source):
+                counts[s.mode] = {"wins": s.wins, "draws": s.draws, "losses": s.losses}
+            for m in MODES:
+                ratings[m] = getattr(player, f"{source}_{m}_rating")
+                if source == 'lichess':
+                    provs[m] = getattr(player, f"lichess_{m}_prov")
+
+        # Строки таблицы: All (первой), потом bullet, blitz, rapid
+        for m in MODES:
+            c = counts[m]
+            cards.append({
+                "mode": m,
+                "label": m.capitalize(),
+                "rating": ratings[m],
+                "prov": provs[m],
+                "chart": make_chart(c["wins"], c["draws"], c["losses"]),
             })
-            t["wins"] += s.wins
-            t["draws"] += s.draws
-            t["losses"] += s.losses
-        
-        for t in totals.values():
-            total = t["wins"] + t["draws"] + t["losses"]
-            if total == 0:
-                continue
-            win_pct = round(t["wins"] * 100 / total)
-            draw_pct = round(t["draws"] * 100 / total)
-            loss_pct = 100 - win_pct - draw_pct
-            draw_end = win_pct + draw_pct
-            
-            charts.append({
-                "platform": t["label"],
-                "total": total,
-                "wins": t["wins"],
-                "losses": t["losses"],
-                "draws": t["draws"],
-                "win_pct": win_pct,
-                "loss_pct": loss_pct,
-                "draw_pct": draw_pct,
-                "draw_end": draw_end,
-            })
-        
-            
-    return render(request, "players/player_detail.html", {"player": player, 
-                                                          "tab": tab, "TABS": TABS, 
-                                                          "rows": rows, "charts": charts, 
-                                                          "mode": mode, "MODES": MODES,
-                                                          "STATS_MODES": STATS_MODES})
+        cards.insert(0, {
+            "mode": "all",
+            "label": "All",
+            "rating": None,
+            "prov": False,
+            "chart": make_chart(
+                sum(c["wins"] for c in counts.values()),
+                sum(c["draws"] for c in counts.values()),
+                sum(c["losses"] for c in counts.values()),
+            ),
+        })
+
+    return render(request, "players/player_detail.html", {
+        "player": player,
+        "tab": tab, "TABS": TABS,
+        "source": source, "SOURCES": SOURCES,
+        "rows": rows,
+        "cards": cards,
+        "has_account": has_account,
+    })
 
 @login_required
 def profile_edit(request):

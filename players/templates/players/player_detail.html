@@ -39,75 +39,58 @@
             {% endif %}
         </div>
     {% elif tab == 'stats' %}
-        <div class="profile-stat">
-            {% if player.is_member %}
-                <span class="stat-number">{{ player.club_rapid_rating }}</span>
-            {% else %}
-                <span class="stat-number">—</span>
-            {% endif %}
-            <span class="meta">Club rating</span>
+        <div class="tabs source-tabs">
+            {% for key, label in SOURCES %}
+                <a href="?tab=stats&source={{ key }}" {% if key == source %}class="active"{% endif %}>{{ label }}</a>
+            {% endfor %}
         </div>
-        <div class="stats-layout">
-            <table class="players-table profile-table">
-                <thead>
-                    <tr>
-                        <th>Time control</th>
-                        <th>Lichess</th>
-                        <th>Chess.com</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Bullet</td>                          
-                        <td>
-                            {{ player.lichess_bullet_rating|default:"—" }}{% if player.lichess_bullet_prov %}?{% endif %}
-                        </td>
-                        <td>{{ player.chesscom_bullet_rating|default:"—" }}</td>
-                    </tr>
-                    <tr>
-                        <td>Blitz</td>                          
-                        <td>
-                            {{ player.lichess_blitz_rating|default:"—" }}{% if player.lichess_blitz_prov %}?{% endif %}
-                        </td>
-                        <td>{{ player.chesscom_blitz_rating|default:"—" }}</td>
-                    </tr>
-                    <tr>
-                        <td>Rapid</td>                          
-                        <td>
-                            {{ player.lichess_rapid_rating|default:"—" }}{% if player.lichess_rapid_prov %}?{% endif %}
-                        </td>
-                        <td>{{ player.chesscom_rapid_rating|default:"—" }}</td>
-                    </tr>
-                </tbody>
-            </table>
-            <div class="stats-side">
-                <div class="tabs">
-                    {% for m in STATS_MODES %}
-                        <a href="?tab=stats&mode={{ m }}" {% if m == mode %}class="active"{% endif %}>{{ m }}</a>
-                    {% endfor %}
-                </div>
-                <div class="charts">
-                    {% for chart in charts %}
-                        <div class="chart">
-                            <div class="pie" style="background: conic-gradient(
-                                var(--color-primary) 0% {{ chart.win_pct }}%,
-                                var(--color-muted) {{ chart.win_pct }}% {{ chart.draw_end }}%,
-                                var(--color-accent) {{ chart.draw_end }}% 100%
-                            );"></div>
-                            <div class="meta">{{ chart.platform }}</div>
-                            <div>{{ chart.total }} games</div>
-                            <div>
-                                <span class="outcome-win">{{ chart.win_pct }}% W</span> ·
-                                <span class="outcome-draw">{{ chart.draw_pct }}% D</span> ·
-                                <span class="outcome-loss">{{ chart.loss_pct }}% L</span>
-                            </div>
-                        </div>
-                    {% empty %}
-                        <div>No stats yet</div>
-                    {% endfor %}
-                </div>
+
+        {% if not has_account %}
+            <p class="meta">No {% if source == 'lichess' %}Lichess{% else %}Chess.com{% endif %} account linked</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="players-table stats-table">
+                    <thead>
+                        <tr>
+                            <th>Mode</th>
+                            <th>Rating</th>
+                            <th>Games</th>
+                            <th class="col-bar">Results</th>
+                            <th>W / D / L</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for card in cards %}
+                            <tr {% if card.mode == 'all' %}class="row-all"{% endif %}>
+                                <td>{{ card.label }}</td>
+                                <td>
+                                    {% if card.mode != 'all' %}{{ card.rating|default:"—" }}{% if card.prov %}?{% endif %}{% endif %}
+                                </td>
+                                <td>{% if card.chart %}{{ card.chart.total }}{% else %}0{% endif %}</td>
+                                <td class="col-bar">
+                                    {% if card.chart %}
+                                        <div class="result-bar" style="background: linear-gradient(to right,
+                                            var(--color-primary) 0% {{ card.chart.win_pct }}%,
+                                            var(--color-muted) {{ card.chart.win_pct }}% {{ card.chart.draw_end }}%,
+                                            var(--color-accent) {{ card.chart.draw_end }}% 100%
+                                        );"></div>
+                                    {% else %}
+                                        <div class="result-bar result-bar-empty"></div>
+                                    {% endif %}
+                                </td>
+                                <td class="wdl">
+                                    {% if card.chart %}
+                                        <span class="outcome-win">{{ card.chart.wins }}</span> /
+                                        <span class="outcome-draw">{{ card.chart.draws }}</span> /
+                                        <span class="outcome-loss">{{ card.chart.losses }}</span>
+                                    {% else %}—{% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-        </div>
+        {% endif %}
 
     {% elif tab == 'matches' %}
         <table class="players-table">
