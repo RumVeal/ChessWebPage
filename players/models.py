@@ -10,6 +10,8 @@ class Player(models.Model):
     name = models.CharField(max_length=100)
     enter_date = models.DateField(verbose_name="Join date")
     club_rapid_rating = models.IntegerField(default=500)
+    club_bullet_rating = models.IntegerField(default=500)
+    club_blitz_rating = models.IntegerField(default=500)
     ratings_updated_at = models.DateTimeField(null=True, blank=True)
     
     # Chesscom

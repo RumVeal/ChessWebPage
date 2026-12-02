@@ -64,16 +64,23 @@
         <div>
             <span class="label">03 / Players</span>
             <h2>Top Players</h2>
-            <ol>
-                {% for player in top_players %}
-                    <li>
-                        <span>{{ forloop.counter }}. <a href="{% url 'player_detail' player.pk %}">{{ player.user.username|default:player.name }}</a></span> 
-                        <span>{{ player.club_rapid_rating }}</span>
-                    </li>
-                {% empty %}
-                    <li>No players yet</li>
+            <div class="top-lists">
+                {% for top in top_lists %}
+                    <div>
+                        <div class="label">{{ top.mode }}</div>
+                        <ol>
+                            {% for player in top.players %}
+                                <li>
+                                    <span>{{ forloop.counter }}. <a href="{% url 'player_detail' player.pk %}">{{ player.user.username|default:player.name }}</a></span> 
+                                    <span>{{ player.rating }}</span>
+                                </li>
+                            {% empty %}
+                                <li>No players yet</li>
+                            {% endfor %}
+                        </ol>
+                    </div>
                 {% endfor %}
-            </ol>
+            </div>
             <a href="{% url 'player_list' %}" class="more">All players ↗</a>
         </div>
         <div>

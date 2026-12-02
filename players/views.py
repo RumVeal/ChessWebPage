@@ -32,10 +32,14 @@ def signup(request):
     return render(request, "registration/signup.html", {"form": form})
 
 def home(request):
-    top_players = (Player.objects.select_related('user')
-                   .filter(is_member=True)
-                   .order_by('-club_rapid_rating')[:5])
-    return render(request, "home.html", {"top_players": top_players})
+    top_lists = []
+    for m in MODES:
+        players = (Player.objects.filter(is_member=True)
+                   .select_related('user')
+                   .annotate(rating=F(f"club_{m}_rating"))
+                   .order_by(f"-club_{m}_rating")[:5])
+        top_lists.append({"mode": m, "players": players})
+    return render(request, "home.html", {"top_lists": top_lists})
 
 def player_list(request):
     mode = request.GET.get('mode', 'blitz')
@@ -44,18 +48,18 @@ def player_list(request):
         mode = 'blitz'
     if sort not in SORTS:
         sort = 'club'
-    
-    if sort == 'club':
-        ordering = '-club_rapid_rating'
-    else:
-        ordering = F(sort).desc(nulls_last=True)
+        
+    ordering = F(sort).desc(nulls_last=True)
         
     all_players = (Player.objects.select_related('user')
                        .filter(is_member=True)
                        .annotate(lichess=F(f"lichess_{mode}_rating"), 
-                                 chesscom=F(f"chesscom_{mode}_rating"))
+                                 chesscom=F(f"chesscom_{mode}_rating"),
+                                 club=F(f"club_{mode}_rating"),)
                        .order_by(ordering))
-    return render(request, "players/player_list.html", {"all_players": all_players, "mode": mode, "MODES": MODES, "sort": sort})
+    return render(request, "players/player_list.html", {"all_players": all_players, 
+                                                        "mode": mode, "MODES": MODES, 
+                                                        "sort": sort})
 
 def match_outcome(match, player):
     """Результат партии с точки зрения игрока: 'win', 'draw' или 'loss'."""
@@ -69,7 +73,6 @@ def match_outcome(match, player):
 
 
 def make_chart(wins, draws, losses):
-    """Проценты для круга. Если партий нет, возвращает None."""
     total = wins + draws + losses
     if total == 0:
         return None
@@ -146,7 +149,8 @@ def player_detail(request, pk):
                 key = {"win": "wins", "draw": "draws", "loss": "losses"}[outcome]
                 counts[match.time_control][key] += 1
             if player.is_member:
-                ratings['rapid'] = player.club_rapid_rating
+                for m in MODES:
+                    ratings[m] = getattr(player, f"club_{m}_rating")
         else:
             has_account = bool(getattr(player, f"{source}_nickname"))
             for s in PlatformStats.objects.filter(player=player, platform=source):

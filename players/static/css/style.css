@@ -459,6 +459,12 @@ input[type="text"], input[type="password"] {
     white-space: nowrap;
 }
 
+.top-lists {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 35px;
+}
+
 @media (max-width: 768px) {
     header {
         padding: 12px 16px 0;
@@ -507,5 +513,9 @@ input[type="text"], input[type="password"] {
 
     .row h3 {
         font-size: 23px;
+    }
+
+    .top-lists {
+        grid-template-columns: 1fr;
     }
 }
