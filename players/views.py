@@ -10,6 +10,7 @@ from datetime import date
 from .forms import PlayerProfileForm, PlayerNameForm
 from .services import update_player_ratings
 from matches.models import Match
+from matches.services import fetch_lichess_games, fetch_chesscom_games
 
 
 MODES = ['bullet', 'blitz', 'rapid']
@@ -17,6 +18,7 @@ SOURCES = [('club', 'Club'), ('lichess', 'Lichess'), ('chesscom', 'Chess.com')]
 SOURCE_KEYS = [key for key, label in SOURCES]
 SORTS = ['club', 'lichess', 'chesscom']
 TABS = ['overview', 'stats', 'matches']
+MATCH_MODES = ['all'] + MODES
 
 # Create your views here.
 def signup(request):
@@ -103,38 +105,69 @@ def player_detail(request, pk):
     if source not in SOURCE_KEYS:
         source = 'club'
 
+    mode = request.GET.get('mode', 'all')
+    if mode not in MATCH_MODES:
+        mode = 'all'
+
     rows = []
     cards = []
     has_account = True
+    all_matches_url = None
 
     if tab == 'matches':
-        matches = (Match.objects.select_related('white', 'black')
-                       .filter(Q(white=player) | Q(black=player))
-                       .order_by('-played_at')[:10])
-        for match in matches:
-            is_white = match.white == player
+        # Все три источника дают строки одного вида:
+        # date, opponent, opponent_pk, outcome, rating, change, url, time_control
+        if source == 'club':
+            matches = (Match.objects.select_related('white__user', 'black__user')
+                           .filter(Q(white=player) | Q(black=player)))
+            if mode != 'all':
+                matches = matches.filter(time_control=mode)
+            matches = matches.order_by('-played_at')[:10]
 
-            if is_white:
-                opponent = match.black
-                change = match.white_rating_change
-                before = match.white_rating_before
-            else:
-                opponent = match.white
-                change = match.black_rating_change
-                before = match.black_rating_before
+            for match in matches:
+                is_white = match.white_id == player.pk
 
-            if before is None or change is None:
-                after = None
-            else:
-                after = before + change
+                if is_white:
+                    opponent = match.black
+                    change = match.white_rating_change
+                    before = match.white_rating_before
+                    opponent_rating = match.black_rating_before
+                else:
+                    opponent = match.white
+                    change = match.black_rating_change
+                    before = match.black_rating_before
+                    opponent_rating = match.white_rating_before
 
-            rows.append({
-                "match": match,
-                "opponent": opponent,
-                "after": after,
-                "change": change,
-                "outcome": match_outcome(match, player),
-            })
+                if before is None or change is None:
+                    after = None
+                else:
+                    after = before + change
+
+                rows.append({
+                    "date": match.played_at,
+                    "opponent": opponent.user.username if opponent.user else opponent.name,
+                    "opponent_pk": opponent.pk,
+                    "opponent_rating": opponent_rating,
+                    "outcome": match_outcome(match, player),
+                    "rating": after,
+                    "change": change,
+                    "url": match.url,
+                    "time_control": match.time_control,
+                })
+
+        elif source == 'lichess':
+            nick = player.lichess_nickname
+            has_account = bool(nick)
+            if nick:
+                rows = fetch_lichess_games(nick, mode)
+                all_matches_url = f"https://lichess.org/@/{nick}/all"
+
+        elif source == 'chesscom':
+            nick = player.chesscom_nickname
+            has_account = bool(nick)
+            if nick:
+                rows = fetch_chesscom_games(nick, mode)
+                all_matches_url = f"https://www.chess.com/games/archive/{nick}"
 
     elif tab == 'stats':
         # W/D/L по каждому режиму для выбранного источника
@@ -189,6 +222,8 @@ def player_detail(request, pk):
         "rows": rows,
         "cards": cards,
         "has_account": has_account,
+        "mode": mode, "MATCH_MODES": MATCH_MODES,
+        "all_matches_url": all_matches_url,
     })
 
 @login_required
